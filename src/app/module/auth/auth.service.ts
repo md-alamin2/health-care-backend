@@ -238,18 +238,18 @@ const changePassword = async (
     throw new AppError(status.UNAUTHORIZED, "Invalid session token");
   }
 
-  const {currentPassword, newPassword} = payload
+  const { currentPassword, newPassword } = payload;
 
   const result = await auth.api.changePassword({
-    body:{
+    body: {
       currentPassword,
       newPassword,
-      revokeOtherSessions: true
+      revokeOtherSessions: true,
     },
-    headers:new Headers({
+    headers: new Headers({
       Authorization: `Bearer ${sessionToken}`,
-    })
-  })
+    }),
+  });
 
   const accessToken = tokenUtils.getAccessToken({
     userId: session.user.id,
@@ -274,8 +274,18 @@ const changePassword = async (
   return {
     ...result,
     accessToken,
-    refreshToken
-  }
+    refreshToken,
+  };
+};
+
+const logoutUser = async (sessionToken: string) => {
+  const result = await auth.api.signOut({
+    headers: new Headers({
+      Authorization: `Bearer ${sessionToken}`,
+    }),
+  });
+
+  return result;
 };
 
 export const authService = {
@@ -283,5 +293,6 @@ export const authService = {
   loginUser,
   getMe,
   getNewToken,
-  changePassword
+  changePassword,
+  logoutUser,
 };

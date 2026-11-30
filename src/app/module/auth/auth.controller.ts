@@ -5,6 +5,7 @@ import { sendResponse } from "../../shared/sendResponse";
 import { tokenUtils } from "../../utils/token";
 import status from "http-status";
 import AppError from "../../errorHelpers/AppError";
+import { cookieUtils } from "../../utils/cookie";
 
 const registerPatient = catchAsync(async (req: Request, res: Response) => {
   const payload = req.body;
@@ -91,12 +92,12 @@ const getNewToken = catchAsync(async (req: Request, res: Response) => {
   });
 });
 
-const changePassword = catchAsync(async(req: Request, res: Response)=>{
+const changePassword = catchAsync(async (req: Request, res: Response) => {
   const payload = req.body;
   const sessionToken = req.cookies["better-auth.session_token"];
   const result = await authService.changePassword(payload, sessionToken);
 
-  const {accessToken, refreshToken, token} = result;
+  const { accessToken, refreshToken, token } = result;
 
   tokenUtils.setAccessTokenCookie(res, accessToken);
   tokenUtils.setRefreshTokenCookie(res, refreshToken);
@@ -106,14 +107,42 @@ const changePassword = catchAsync(async(req: Request, res: Response)=>{
     httpStatusCode: status.OK,
     success: true,
     message: "Password change successfully",
-    data: result
-  })
-})
+    data: result,
+  });
+});
+
+const logoutUser = catchAsync(async (req: Request, res: Response) => {
+  const sessionToken = req.cookies["better-auth.session_token"];
+  const result = await authService.logoutUser(sessionToken);
+  cookieUtils.clearCookie(res, "accessToken", {
+    httpOnly: true,
+    secure: true,
+    sameSite: "none",
+  });
+  cookieUtils.clearCookie(res, "refreshToken", {
+    httpOnly: true,
+    secure: true,
+    sameSite: "none",
+  });
+  cookieUtils.clearCookie(res, "better-auth.session_token", {
+    httpOnly: true,
+    secure: true,
+    sameSite: "none",
+  });
+
+  sendResponse(res, {
+    httpStatusCode: status.OK,
+    success: true,
+    message: "User logout successfully",
+    data: result,
+  });
+});
 
 export const authController = {
   registerPatient,
   loginUser,
   getMe,
   getNewToken,
-  changePassword
+  changePassword,
+  logoutUser,
 };

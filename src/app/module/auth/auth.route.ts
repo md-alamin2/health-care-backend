@@ -18,5 +18,10 @@ router.post(
   checkAuth(Role.ADMIN, Role.SUPER_ADMIN, Role.DOCTOR, Role.PATIENT),
   authController.changePassword,
 );
+router.post(
+  "/logout",
+  checkAuth(Role.ADMIN, Role.SUPER_ADMIN, Role.DOCTOR, Role.PATIENT),
+  authController.logoutUser,
+);
 
 export const authRoutes = router;
