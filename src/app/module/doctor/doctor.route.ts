@@ -9,7 +9,7 @@ const router = Router();
 
 router.get(
   "/",
-  checkAuth(Role.ADMIN, Role.SUPER_ADMIN, Role.DOCTOR),
+  // checkAuth(Role.ADMIN, Role.SUPER_ADMIN, Role.DOCTOR),
   doctorController.getAllDoctor,
 );
 router.get(

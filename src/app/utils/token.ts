@@ -29,7 +29,7 @@ const getRefreshToken = (payload: JwtPayload) => {
 
 // set access token into cookie
 const setAccessTokenCookie = (res: Response, token: string) => {
-  const maxAge = ms(envVars.ACCESS_TOKEN_EXPIRES_IN as StringValue)/1000;
+  const maxAge = ms(envVars.ACCESS_TOKEN_EXPIRES_IN as StringValue);
   cookieUtils.setCookie(res, "accessToken", token, {
     httpOnly: true,
     secure: true,
@@ -41,24 +41,24 @@ const setAccessTokenCookie = (res: Response, token: string) => {
 
 // set refresh token into cookie
 const setRefreshTokenCookie = (res: Response, token: string) => {
-  const maxAge = ms(envVars.REFRESH_TOKEN_EXPIRES_IN as StringValue)/1000;
+  const maxAge = ms(envVars.REFRESH_TOKEN_EXPIRES_IN as StringValue);
   cookieUtils.setCookie(res, "refreshToken", token, {
     httpOnly: true,
     secure: true,
     sameSite: "none",
     path: "/",
-    maxAge: Number(maxAge),
+    maxAge,
   });
 };
 
 // set better auth session into cookie
 const setBetterAuthSessionCookie = (res: Response, token: string) => {
-  const maxAge = ms(envVars.REFRESH_TOKEN_EXPIRES_IN as StringValue)/ 1000;
+  const maxAge = ms(envVars.BETTER_AUTH_SESSION_TOKEN_EXPIRES_IN as StringValue);
   cookieUtils.setCookie(res, "better-auth.session_token", token, {
     httpOnly: true,
     secure: true,
     path: "/",
-    maxAge: Number(maxAge),
+    maxAge,
   });
 };
 

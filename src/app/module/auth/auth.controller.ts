@@ -95,5 +95,5 @@ export const authController = {
   registerPatient,
   loginUser,
   getMe,
-  getNewToken
+  getNewToken,
 };
