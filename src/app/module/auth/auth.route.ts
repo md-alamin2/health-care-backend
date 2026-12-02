@@ -24,4 +24,6 @@ router.post(
   authController.logoutUser,
 );
 
+router.post("/verify-email", authController.verifyEmail);
+
 export const authRoutes = router;
