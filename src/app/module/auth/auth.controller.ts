@@ -150,6 +150,28 @@ const verifyEmail = catchAsync(async (req: Request, res: Response) => {
   });
 });
 
+const forgetPassword = catchAsync(async (req: Request, res: Response) => {
+  const email = req.body.email;
+  await authService.forgetPassword(email);
+
+  sendResponse(res, {
+    httpStatusCode: status.OK,
+    success: true,
+    message: `Password reset email send to ${email} email.`,
+  });
+});
+
+const resetPassword = catchAsync(async (req: Request, res: Response) => {
+  const { email, otp, password } = req.body;
+  await authService.resetPassword(email, otp, password);
+
+  sendResponse(res, {
+    httpStatusCode: status.OK,
+    success: true,
+    message: "Password rest successfully",
+  });
+});
+
 export const authController = {
   registerPatient,
   loginUser,
@@ -157,5 +179,7 @@ export const authController = {
   getNewToken,
   changePassword,
   logoutUser,
-  verifyEmail
+  verifyEmail,
+  forgetPassword,
+  resetPassword,
 };

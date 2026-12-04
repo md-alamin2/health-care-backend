@@ -251,6 +251,15 @@ const changePassword = async (
     }),
   });
 
+  if(session.user.needPasswordChange){
+    await prisma.user.update({
+      where:{email: session.user.email},
+      data:{
+        needPasswordChange:false
+      }
+    })
+  }
+
   const accessToken = tokenUtils.getAccessToken({
     userId: session.user.id,
     role: session.user.role,
@@ -296,14 +305,72 @@ const verifyEmail = async (otp: string, email: string) => {
     },
   });
 
-  if(result.status && !result.user.emailVerified){
+  if (result.status && !result.user.emailVerified) {
     await prisma.user.update({
-      where: {email},
-      data:{
-        emailVerified: true
-      }
-    })
+      where: { email },
+      data: {
+        emailVerified: true,
+      },
+    });
   }
+};
+
+const forgetPassword = async (email: string) => {
+  const userExists = await prisma.user.findUnique({
+    where: { email },
+  });
+
+  if (!userExists) {
+    throw new AppError(status.NOT_FOUND, "User not found");
+  }
+
+  if (!userExists.emailVerified) {
+    throw new AppError(status.BAD_REQUEST, "Email not verified");
+  }
+
+  if (userExists.isDeleted || userExists.status === UserStatus.Deleted) {
+    throw new AppError(status.NOT_FOUND, "User not found");
+  }
+
+  await auth.api.requestPasswordResetEmailOTP({
+    body: { email },
+  });
+};
+
+const resetPassword = async (
+  email: string,
+  otp: string,
+  newPassword: string,
+) => {
+  const userExists = await prisma.user.findUnique({
+    where: { email },
+  });
+
+  if (!userExists) {
+    throw new AppError(status.NOT_FOUND, "User not found");
+  }
+
+  if (!userExists.emailVerified) {
+    throw new AppError(status.BAD_REQUEST, "Email not verified");
+  }
+
+  if (userExists.isDeleted || userExists.status === UserStatus.Deleted) {
+    throw new AppError(status.NOT_FOUND, "User not found");
+  }
+
+  await auth.api.resetPasswordEmailOTP({
+    body: {
+      email,
+      otp,
+      password: newPassword,
+    },
+  });
+
+  await prisma.session.deleteMany({
+    where: {
+      userId: userExists.id,
+    },
+  });
 };
 
 export const authService = {
@@ -313,5 +380,7 @@ export const authService = {
   getNewToken,
   changePassword,
   logoutUser,
-  verifyEmail
+  verifyEmail,
+  forgetPassword,
+  resetPassword,
 };
