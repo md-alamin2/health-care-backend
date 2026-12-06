@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/no-explicit-any */
 import status from "http-status";
 import { UserStatus } from "../../../generated/prisma/enums";
 import AppError from "../../errorHelpers/AppError";
@@ -251,13 +252,13 @@ const changePassword = async (
     }),
   });
 
-  if(session.user.needPasswordChange){
+  if (session.user.needPasswordChange) {
     await prisma.user.update({
-      where:{email: session.user.email},
-      data:{
-        needPasswordChange:false
-      }
-    })
+      where: { email: session.user.email },
+      data: {
+        needPasswordChange: false,
+      },
+    });
   }
 
   const accessToken = tokenUtils.getAccessToken({
@@ -366,11 +367,51 @@ const resetPassword = async (
     },
   });
 
+  if (userExists.needPasswordChange) {
+    await prisma.user.update({
+      where: { email: userExists.email },
+      data: {
+        needPasswordChange: false,
+      },
+    });
+  }
+
   await prisma.session.deleteMany({
     where: {
       userId: userExists.id,
     },
   });
+};
+
+const googleLoginSuccess = async (session: Record<string, any>) => {
+  const isPatient = await prisma.patient.findUnique({
+    where: {
+      userId: session.user.id,
+    },
+  });
+
+  if (!isPatient) {
+    await prisma.patient.create({
+      data: {
+        userId: session.user.id,
+        name: session.user.name,
+        email: session.user.email,
+      },
+    });
+  }
+
+  const accessToken = tokenUtils.getAccessToken({
+    userId: session.user.id,
+    name: session.user.name,
+    email: session.user.email,
+  });
+
+  const refreshToken = tokenUtils.getRefreshToken({
+    userId: session.user.id,
+    name: session.user.name,
+    email: session.user.email,
+  });
+  return { accessToken, refreshToken };
 };
 
 export const authService = {
@@ -383,4 +424,5 @@ export const authService = {
   verifyEmail,
   forgetPassword,
   resetPassword,
+  googleLoginSuccess,
 };

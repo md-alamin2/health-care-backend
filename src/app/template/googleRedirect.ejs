@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Google Login</title>
+  </head>
+
+  <body
+    style="
+      margin: 0;
+      padding: 0;
+      background-color: #f4f4f5;
+      font-family: Arial, Helvetica, sans-serif;
+    "
+  >
+    <table
+      width="100%"
+      cellpadding="0"
+      cellspacing="0"
+      border="0"
+      style="padding: 40px 15px; background-color: #f4f4f5"
+    >
+      <tr>
+        <td align="center">
+          <table
+            width="100%"
+            cellpadding="0"
+            cellspacing="0"
+            border="0"
+            style="
+              max-width: 500px;
+              background-color: #ffffff;
+              border-radius: 12px;
+              overflow: hidden;
+            "
+          >
+            <!-- Header -->
+            <tr>
+              <td
+                align="center"
+                style="background-color: #2563eb; padding: 25px"
+              >
+                <h1 style="margin: 0; color: #ffffff; font-size: 26px">
+                  HealthCare
+                </h1>
+              </td>
+            </tr>
+
+            <!-- Content -->
+            <tr>
+              <td style="padding: 40px 30px; text-align: center">
+                <!-- Success Icon -->
+                <div
+                  style="
+                    margin: 0 auto 20px;
+                    width: 65px;
+                    height: 65px;
+                    line-height: 65px;
+                    background-color: #dcfce7;
+                    border-radius: 50%;
+                    color: #16a34a;
+                    font-size: 35px;
+                  "
+                >
+                  &#10003;
+                </div>
+
+                <h2 style="margin: 0 0 15px; color: #18181b; font-size: 23px">
+                  Redirecting to Google...
+                </h2>
+
+                <p
+                  style="
+                    margin: 0 0 25px;
+                    color: #52525b;
+                    font-size: 15px;
+                    line-height: 1.7;
+                  "
+                >
+                  Hello <strong>There</strong>, <br /><br />
+                  Your Google account has been successfully authenticated. You
+                  can now continue to your HealthCare account.
+                </p>
+                <p
+                  style="
+                    margin: 25px 0 0;
+                    color: #71717a;
+                    font-size: 13px;
+                    line-height: 1.6;
+                  "
+                >
+                  If you did not initiate this authentication, please contact
+                  our support team.
+                </p>
+              </td>
+            </tr>
+
+            <!-- Footer -->
+            <tr>
+              <td
+                align="center"
+                style="
+                  padding: 20px;
+                  background-color: #fafafa;
+                  border-top: 1px solid #e4e4e7;
+                "
+              >
+                <p style="margin: 0; color: #a1a1aa; font-size: 12px">
+                  &copy; 2026 HealthCare. All rights reserved.
+                </p>
+
+                <p style="margin: 8px 0 0; color: #a1a1aa; font-size: 12px">
+                  This is an automated email. Please do not reply.
+                </p>
+              </td>
+            </tr>
+          </table>
+        </td>
+      </tr>
+    </table>
+  </body>
+  <script>
+    (async () => {
+      try {
+        const response = await fetch(
+          "<%= betterAuthUrl %>/api/auth/sign-in/social",
+          {
+            method: "POST",
+            headers: {
+              "content-type": "application/json",
+            },
+            credentials: "include",
+            body: JSON.stringify({
+              provider: "google",
+              callbackURL: "<%= callbackURL %>",
+            }),
+          },
+        );
+
+        const data = await response.json();
+
+        if (data.url) {
+          window.location.href = data.url;
+        } else {
+          document.body.innerHTML = `<div><p>
+            Error occurred while redirect to Google. please try again letter
+            ${error.message}
+            </p></div>`;
+        }
+      } catch (error) {
+        document.body.innerHTML = `<div><p>
+            Error occurred while redirect to Google. please try again letter
+            ${error.message}
+            </p></div>`;
+      }
+    })();
+  </script>
+</html>
