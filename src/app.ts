@@ -34,6 +34,7 @@ app.use(express.json());
 
 // Middleware to parse cookie
 app.use(cookieParser());
+app.use(express.urlencoded({ extended: true }));
 
 // Mount the indexRoute at the "/api/v1" path
 app.use("/api/v1", indexRoute);
