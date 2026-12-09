@@ -22,7 +22,7 @@ export class QueryBuilder<
   private skip: number = 0;
   private sortBy: string = "createdAt";
   private sortOrder: "asc" | "desc" = "desc";
-  private selectedFields: Record<string, boolean | undefined>;
+  private selectedFields: Record<string, boolean | undefined> = {};
 
   constructor(
     private model: PrismaModelDelegate,
@@ -194,7 +194,6 @@ export class QueryBuilder<
         value !== null &&
         !Array.isArray(value)
       ) {
-        
         queryWhere[key] = this.parseRangeFilter(
           value as Record<string, string | number>,
         );
@@ -210,6 +209,81 @@ export class QueryBuilder<
       countQueryWhere[key] = this.parseFilterValue(value);
     });
 
+    return this;
+  }
+
+  paginate(): this {
+    const page = Number(this.queryParams.page) || 1;
+    const limit = Number(this.queryParams.limit) || 10;
+
+    this.page = page;
+    this.limit = limit;
+    this.skip = (page - 1) * limit;
+
+    this.query.skip = this.skip;
+    this.query.take = this.limit;
+
+    return this;
+  }
+
+  sort(): this {
+    const sortBy = this.queryParams.sortBy || "createdAt";
+    const sortOrder = this.queryParams.sortOrder === "asc" ? "asc" : "desc";
+
+    this.sortBy = sortBy;
+    this.sortOrder = sortOrder;
+
+    if (sortBy.includes(".")) {
+      const parts = sortBy.split(".");
+
+      if (parts.length === 2) {
+        const [relation, nestedFields] = parts;
+
+        this.query.orderBy = {
+          [relation]: {
+            [nestedFields]: sortOrder,
+          },
+        };
+      } else if (parts.length === 3) {
+        const [relation, nestedRelation, nestedFields] = parts;
+
+        this.query.orderBy = {
+          [relation]: {
+            [nestedRelation]: {
+              [nestedFields]: sortOrder,
+            },
+          },
+        };
+      } else {
+        this.query.orderBy = {
+          [sortBy]: sortOrder,
+        };
+      }
+    }
+
+    return this;
+  }
+
+  fields(): this {
+    const fieldsParam = this.queryParams.fields;
+
+    if (fieldsParam && typeof fieldsParam === "string") {
+      const fieldsArray = fieldsParam?.split(",").map((field) => field.trim());
+      this.selectedFields = {};
+
+      fieldsArray?.forEach((field) => {
+        if (this.selectedFields) {
+          this.selectedFields[field] = true;
+        }
+      });
+
+      this.query.select = this.selectedFields as Record<
+        string,
+        boolean | Record<string, unknown>
+      >;
+
+      delete this.query.include
+    }
     return this;
   }
 
