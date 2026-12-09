@@ -39,12 +39,12 @@ export interface IQueryParams {
   [key: string]: string | undefined;
 }
 
-export interface IQueryConfig{
+export interface IQueryConfig {
   searchableFields?: string[];
   filterableFields?: string[];
 }
 
-export interface PrismaStringFilter{
+export interface PrismaStringFilter {
   contains?: string;
   startsWith?: string;
   endsWith?: string;
@@ -59,9 +59,20 @@ export interface PrismaStringFilter{
   not?: PrismaStringFilter | string;
 }
 
-export interface PrismaWhereConditions{
-   OR?: Record<string, unknown>[]
-   AND?: Record<string, unknown>[]
-   NOT?: Record<string, unknown>[]
-   [key: string]: unknown
+export interface PrismaNumberFilter {
+  equals?: number;
+  in?: number[];
+  notIn?: number[];
+  lt?: number;
+  lte?: number;
+  gt?: number;
+  gte?: number;
+  not?: PrismaNumberFilter | number;
+}
+
+export interface PrismaWhereConditions {
+  OR?: Record<string, unknown>[];
+  AND?: Record<string, unknown>[];
+  NOT?: Record<string, unknown>[];
+  [key: string]: unknown;
 }
