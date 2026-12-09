@@ -12,21 +12,7 @@ const getAllDoctor = async () => {
       createdAt: "desc",
     },
     select: {
-      id: true,
-      name: true,
-      email: true,
-      profilePhoto: true,
-      contactNumber: true,
-      registrationNumber: true,
-      experience: true,
-      gender: true,
-      appointmentFee: true,
-      qualification: true,
-      currentWorkingPlace: true,
-      designation: true,
-      averageRating: true,
-      createdAt: true,
-      updatedAt: true,
+      user: true,
       specialties: {
         select: {
           specialty: {
