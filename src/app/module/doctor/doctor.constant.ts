@@ -1,4 +1,4 @@
-import { Prisma } from "../../../generated/prisma/browser";
+import { Prisma } from "../../../generated/prisma/client";
 
 export const doctorSearchableFields = [
   "name",
@@ -40,7 +40,6 @@ export const doctorIncludeConfig: Partial<
     include: {
       patient: true,
       doctor: true,
-      prescription: true,
     },
   },
   doctorSchedules: {

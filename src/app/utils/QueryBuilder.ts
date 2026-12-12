@@ -10,7 +10,7 @@ import {
   PrismaWhereConditions,
 } from "../interfaces/queryBulder.interface";
 
-// T = model type like Doctor, Patient, etc
+// T = Model Type
 export class QueryBuilder<
   T,
   TWhereInput = Record<string, unknown>,
@@ -23,12 +23,12 @@ export class QueryBuilder<
   private skip: number = 0;
   private sortBy: string = "createdAt";
   private sortOrder: "asc" | "desc" = "desc";
-  private selectedFields: Record<string, boolean | undefined> = {};
+  private selectFields: Record<string, boolean> | undefined;
 
   constructor(
     private model: PrismaModelDelegate,
     private queryParams: IQueryParams,
-    private config: IQueryConfig,
+    private config: IQueryConfig = {},
   ) {
     this.query = {
       where: {},
@@ -37,21 +37,25 @@ export class QueryBuilder<
       skip: 0,
       take: 10,
     };
+
     this.countQuery = {
       where: {},
     };
   }
+
   search(): this {
     const { searchTerm } = this.queryParams;
     const { searchableFields } = this.config;
-
+    // doctorSearchableFields = ['user.name', 'user.email', 'specialties.specialty.title' , 'specialties.specialty.description']
     if (searchTerm && searchableFields && searchableFields.length > 0) {
       const searchConditions: Record<string, unknown>[] = searchableFields.map(
         (field) => {
           if (field.includes(".")) {
             const parts = field.split(".");
+
             if (parts.length === 2) {
-              const [relation, nestedFields] = parts;
+              const [relation, nestedField] = parts;
+
               const stringFilter: PrismaStringFilter = {
                 contains: searchTerm,
                 mode: "insensitive" as const,
@@ -59,11 +63,11 @@ export class QueryBuilder<
 
               return {
                 [relation]: {
-                  [nestedFields]: stringFilter,
+                  [nestedField]: stringFilter,
                 },
               };
             } else if (parts.length === 3) {
-              const [relation, nestedFields, nestedRelation] = parts;
+              const [relation, nestedRelation, nestedField] = parts;
 
               const stringFilter: PrismaStringFilter = {
                 contains: searchTerm,
@@ -72,8 +76,10 @@ export class QueryBuilder<
 
               return {
                 [relation]: {
-                  [nestedRelation]: {
-                    [nestedFields]: stringFilter,
+                  some: {
+                    [nestedRelation]: {
+                      [nestedField]: stringFilter,
+                    },
                   },
                 },
               };
@@ -85,11 +91,14 @@ export class QueryBuilder<
             mode: "insensitive" as const,
           };
 
-          return { [field]: stringFilter };
+          return {
+            [field]: stringFilter,
+          };
         },
       );
 
       const whereConditions = this.query.where as PrismaWhereConditions;
+
       whereConditions.OR = searchConditions;
 
       const countWhereConditions = this.countQuery
@@ -99,23 +108,24 @@ export class QueryBuilder<
 
     return this;
   }
-
+  // /doctors?searchTerm=john&page=1&sortBy=name&specialty=cardiology&appointmentFee[lt]=100 => {}
+  // { specialty: 'cardiology', appointmentFee: { lt: '100' } }
   filter(): this {
     const { filterableFields } = this.config;
-
-    const excludeField = [
+    const excludedField = [
       "searchTerm",
       "page",
       "limit",
       "sortBy",
       "sortOrder",
       "fields",
-      "includes",
+      "include",
     ];
+
     const filterParams: Record<string, unknown> = {};
 
     Object.keys(this.queryParams).forEach((key) => {
-      if (!excludeField.includes(key)) {
+      if (!excludedField.includes(key)) {
         filterParams[key] = this.queryParams[key];
       }
     });
@@ -135,57 +145,86 @@ export class QueryBuilder<
         filterableFields.length === 0 ||
         filterableFields.includes(key);
 
-      if (!isAllowedField) {
-        return;
-      }
+      // doctorFilterableFields = ['specialties.specialty.title', 'appointmentFee']
+      // /doctors?appointmentFee[lt]=100&appointmentFee[gt]=50 => { appointmentFee: { lt: '100', gt: '50' } }
 
+      // /doctors?user.name=John => { user: { name: 'John' } }
       if (key.includes(".")) {
         const parts = key.split(".");
+
+        if (filterableFields && !filterableFields.includes(key)) {
+          return;
+        }
+
         if (parts.length === 2) {
-          const [relation, nestedFields] = parts;
+          const [relation, nestedField] = parts;
 
           if (!queryWhere[relation]) {
             queryWhere[relation] = {};
             countQueryWhere[relation] = {};
           }
 
-          if (filterableFields && !filterableFields.includes(key)) {
-            return;
-          }
+          const queryRelation = queryWhere[relation] as Record<string, unknown>;
+          const countRelation = countQueryWhere[relation] as Record<
+            string,
+            unknown
+          >;
 
-          queryWhere[relation] = {
-            [nestedFields]: this.parseFilterValue(value),
-          };
-
-          countQueryWhere[relation] = {
-            [nestedFields]: this.parseFilterValue(value),
-          };
+          queryRelation[nestedField] = this.parseFilterValue(value);
+          countRelation[nestedField] = this.parseFilterValue(value);
           return;
         } else if (parts.length === 3) {
-          const [relation, nestedFields, nestedRelation] = parts;
+          const [relation, nestedRelation, nestedField] = parts;
 
           if (!queryWhere[relation]) {
-            queryWhere[relation] = {};
-            countQueryWhere[relation] = {};
+            queryWhere[relation] = {
+              some: {},
+            };
+            countQueryWhere[relation] = {
+              some: {},
+            };
           }
 
-          queryWhere[relation] = {
-            [nestedRelation]: {
-              [nestedFields]: this.parseFilterValue(value),
-            },
-          };
+          const queryRelation = queryWhere[relation] as Record<string, unknown>;
+          const countRelation = countQueryWhere[relation] as Record<
+            string,
+            unknown
+          >;
 
-          countQueryWhere[relation] = {
-            [nestedRelation]: {
-              [nestedFields]: this.parseFilterValue(value),
-            },
-          };
+          if (!queryRelation.some) {
+            queryRelation.some = {};
+          }
+          if (!countRelation.some) {
+            countRelation.some = {};
+          }
+
+          const querySome = queryRelation.some as Record<string, unknown>;
+          const countSome = countRelation.some as Record<string, unknown>;
+
+          if (!querySome[nestedRelation]) {
+            querySome[nestedRelation] = {};
+          }
+
+          if (!countSome[nestedRelation]) {
+            countSome[nestedRelation] = {};
+          }
+
+          const queryNestedRelation = querySome[nestedRelation] as Record<
+            string,
+            unknown
+          >;
+          const countNestedRelation = countSome[nestedRelation] as Record<
+            string,
+            unknown
+          >;
+
+          queryNestedRelation[nestedField] = this.parseFilterValue(value);
+          countNestedRelation[nestedField] = this.parseFilterValue(value);
 
           return;
         }
-      } else {
-        queryWhere[key] = this.parseFilterValue(value);
-        countQueryWhere[key] = this.parseFilterValue(value);
+      }
+      if (!isAllowedField) {
         return;
       }
 
@@ -198,18 +237,16 @@ export class QueryBuilder<
         queryWhere[key] = this.parseRangeFilter(
           value as Record<string, string | number>,
         );
-
         countQueryWhere[key] = this.parseRangeFilter(
           value as Record<string, string | number>,
         );
         return;
       }
 
-      // direct value parsing
+      //direct value parsing
       queryWhere[key] = this.parseFilterValue(value);
       countQueryWhere[key] = this.parseFilterValue(value);
     });
-
     return this;
   }
 
@@ -234,24 +271,26 @@ export class QueryBuilder<
     this.sortBy = sortBy;
     this.sortOrder = sortOrder;
 
+    // /doctors?sortBy=user.name&sortOrder=asc => orderBy: { user: { name: 'asc' } }
+
     if (sortBy.includes(".")) {
       const parts = sortBy.split(".");
 
       if (parts.length === 2) {
-        const [relation, nestedFields] = parts;
+        const [relation, nestedField] = parts;
 
         this.query.orderBy = {
           [relation]: {
-            [nestedFields]: sortOrder,
+            [nestedField]: sortOrder,
           },
         };
       } else if (parts.length === 3) {
-        const [relation, nestedRelation, nestedFields] = parts;
+        const [relation, nestedRelation, nestedField] = parts;
 
         this.query.orderBy = {
           [relation]: {
             [nestedRelation]: {
-              [nestedFields]: sortOrder,
+              [nestedField]: sortOrder,
             },
           },
         };
@@ -260,25 +299,30 @@ export class QueryBuilder<
           [sortBy]: sortOrder,
         };
       }
+    } else {
+      this.query.orderBy = {
+        [sortBy]: sortOrder,
+      };
     }
-
     return this;
   }
 
   fields(): this {
     const fieldsParam = this.queryParams.fields;
+    // /doctors?fields=id,name,user => select: { id: true, name: true, user: { select: { name: true } } }
 
+    //no nested field selection for now, only direct fields
     if (fieldsParam && typeof fieldsParam === "string") {
       const fieldsArray = fieldsParam?.split(",").map((field) => field.trim());
-      this.selectedFields = {};
+      this.selectFields = {};
 
       fieldsArray?.forEach((field) => {
-        if (this.selectedFields) {
-          this.selectedFields[field] = true;
+        if (this.selectFields) {
+          this.selectFields[field] = true;
         }
       });
 
-      this.query.select = this.selectedFields as Record<
+      this.query.select = this.selectFields as Record<
         string,
         boolean | Record<string, unknown>
       >;
@@ -289,10 +333,11 @@ export class QueryBuilder<
   }
 
   include(relation: TInclude): this {
-    if (this.selectedFields) {
+    if (this.selectFields) {
       return this;
     }
 
+    //if fields method is, include method will be ignored to prevent conflict between select and include
     this.query.include = {
       ...(this.query.include as Record<string, unknown>),
       ...(relation as Record<string, unknown>),
@@ -305,7 +350,7 @@ export class QueryBuilder<
     includeConfig: Record<string, unknown>,
     defaultInclude?: string[],
   ): this {
-    if (this.selectedFields) {
+    if (this.selectFields) {
       return this;
     }
 
@@ -317,7 +362,7 @@ export class QueryBuilder<
       }
     });
 
-    const includeParam = this.query.include as string | undefined;
+    const includeParam = this.queryParams.include as string | undefined;
 
     if (includeParam && typeof includeParam === "string") {
       const requestedRelations = includeParam
@@ -340,12 +385,12 @@ export class QueryBuilder<
   }
 
   where(condition: TWhereInput): this {
-    this.query.where = this.deepMarge(
+    this.query.where = this.deepMerge(
       this.query.where as Record<string, unknown>,
       condition as Record<string, unknown>,
     );
 
-    this.countQuery.where = this.deepMarge(
+    this.countQuery.where = this.deepMerge(
       this.countQuery.where as Record<string, unknown>,
       condition as Record<string, unknown>,
     );
@@ -382,15 +427,16 @@ export class QueryBuilder<
     );
   }
 
-  getQuery() : PrismaFindManyArgs{
-    return this.query
+  getQuery(): PrismaFindManyArgs {
+    return this.query;
   }
 
-  private deepMarge(
+  private deepMerge(
     target: Record<string, unknown>,
     source: Record<string, unknown>,
   ): Record<string, unknown> {
     const result = { ...target };
+
     for (const key in source) {
       if (
         source[key] &&
@@ -402,13 +448,15 @@ export class QueryBuilder<
           typeof result[key] === "object" &&
           !Array.isArray(result[key])
         ) {
-          result[key] = this.deepMarge(
+          result[key] = this.deepMerge(
             result[key] as Record<string, unknown>,
             source[key] as Record<string, unknown>,
           );
         } else {
           result[key] = source[key];
         }
+      } else {
+        result[key] = source[key];
       }
     }
     return result;
@@ -422,7 +470,7 @@ export class QueryBuilder<
       return false;
     }
 
-    if (typeof value === "string" && !isNaN(Number(value)) && value !== "") {
+    if (typeof value === "string" && !isNaN(Number(value)) && value != "") {
       return Number(value);
     }
 
@@ -441,6 +489,7 @@ export class QueryBuilder<
 
     Object.keys(value).forEach((operator) => {
       const operatorValue = value[operator];
+
       const parsedValue: string | number =
         typeof operatorValue === "string" && !isNaN(Number(operatorValue))
           ? Number(operatorValue)
