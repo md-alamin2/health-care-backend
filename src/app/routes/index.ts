@@ -5,6 +5,8 @@ import { userRoute } from "../module/user/user.route";
 import { doctorRoutes } from "../module/doctor/doctor.route";
 import { adminRoutes } from "../module/admin/admin.route";
 import { superAdminRoutes } from "../module/superAdmin/superAdmin.route";
+import { scheduleRoutes } from "../module/schedule/schedule.route";
+import { doctorScheduleRoutes } from "../module/doctorSchedule/doctorSchedule.route";
 
 const router = Router();
 
@@ -15,10 +17,14 @@ router.use("/auth", authRoutes);
 
 router.use("/users", userRoute);
 
-router.use("/doctors", doctorRoutes)
+router.use("/doctors", doctorRoutes);
 
-router.use("/admins", adminRoutes)
+router.use("/admins", adminRoutes);
 
-router.use("/super-admins", superAdminRoutes)
+router.use("/super-admins", superAdminRoutes);
+
+router.use("/schedule", scheduleRoutes);
+
+router.use("/doctor-schedules", doctorScheduleRoutes);
 
 export const indexRoute = router;
