@@ -11,6 +11,8 @@ import cors from "cors";
 import { envVars } from "./app/config/env";
 import qs from "qs";
 import { paymentController } from "./app/module/payment/payment.controller";
+import cron from "node-cron";
+import { appointmentService } from "./app/module/appointment/appointment.service";
 
 const app: Application = express();
 app.set("query parser", (str: string) => qs.parse(str));
@@ -19,7 +21,8 @@ app.set("view engine", "ejs");
 app.set("views", path.resolve(process.cwd(), `src/app/template`));
 app.post(
   "/webhook",
-  express.raw({ type: "application/json" }), paymentController.handleStripeWebhookEvent
+  express.raw({ type: "application/json" }),
+  paymentController.handleStripeWebhookEvent,
 );
 
 app.use(
@@ -42,6 +45,19 @@ app.use(express.json());
 // Middleware to parse cookie
 app.use(cookieParser());
 app.use(express.urlencoded({ extended: true }));
+
+// node corn implementation
+cron.schedule("*/25 * * * *", async () => {
+  try {
+    console.log("Running cron job to cancel unpaid appointments");
+    appointmentService.cancelUnpaidAppointments();
+  } catch (error: any) {
+    console.error(
+      "Error occurred while canceling unpaid appointments:",
+      error.message,
+    );
+  }
+});
 
 // Mount the indexRoute at the "/api/v1" path
 app.use("/api/v1", indexRoute);
