@@ -84,11 +84,11 @@ export const auth = betterAuth({
       overrideDefaultEmailVerification: true,
       async sendVerificationOTP({ email, otp, type }) {
         if (type === "email-verification") {
-          const user = await prisma.user.findUnique({
+          const user = await prisma.user.findUniqueOrThrow({
             where: { email },
           });
 
-          if (user && !user.emailVerified) {
+          if ((user && !user.emailVerified) || user?.role !== Role.SUPER_ADMIN) {
             sendEmail({
               to: email,
               subject: "Verify your email",
