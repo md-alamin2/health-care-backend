@@ -28,10 +28,21 @@ const createMyDoctorSchedule = async (
     scheduleId,
   }));
 
-  const result = await prisma.doctorSchedules.createMany({
+  await prisma.doctorSchedules.createMany({
     data: doctorScheduleData,
   });
 
+  const result = await prisma.doctorSchedules.findMany({
+    where: {
+      doctorId: doctorData.id,
+      scheduleId: {
+        in: payload.scheduleIds,
+      },
+    },
+    include: {
+      schedule: true,
+    },
+  });
   return result;
 };
 
@@ -161,12 +172,15 @@ const deleteMyDoctorSchedule = async (id: string, user: IRequestUser) => {
       email: user.email,
     },
   });
+  console.log(doctorData, id)
 
-  await prisma.doctorSchedules.deleteMany({
+  await prisma.doctorSchedules.delete({
     where: {
+      doctorId_scheduleId: {
+        doctorId: doctorData.id,
+        scheduleId: id,
+      },
       isBooked: false,
-      doctorId: doctorData.id,
-      scheduleId: id,
     },
   });
 };

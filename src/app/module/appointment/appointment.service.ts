@@ -1,4 +1,4 @@
-import { uuidv7 } from "zod";
+import { v7 as uuidv7 } from "uuid";
 import { IRequestUser } from "../../interfaces/request.interface";
 import { prisma } from "../../lib/prisma";
 import { IBookAppointmentPayload } from "./appointment.interface";
@@ -17,6 +17,19 @@ const bookAppointment = async (
   payload: IBookAppointmentPayload,
   user: IRequestUser,
 ) => {
+  // check is the appointment already booked
+  const isAlreadyBooked = await prisma.doctorSchedules.findFirst({
+    where: {
+      doctorId: payload.doctorId,
+      scheduleId: payload.scheduleId,
+      isBooked: true,
+    },
+  });
+
+  if (isAlreadyBooked) {
+    throw new AppError(status.BAD_REQUEST, "Schedule is already booked");
+  }
+
   const patientData = await prisma.patient.findUniqueOrThrow({
     where: {
       email: user.email,
@@ -89,7 +102,7 @@ const bookAppointment = async (
             product_data: {
               name: `Appointment with Dr. ${doctorData.name}`,
             },
-            unit_amount: doctorData.appointmentFee * 120,
+            unit_amount: doctorData.appointmentFee * 100,
           },
           quantity: 1,
         },
@@ -99,9 +112,9 @@ const bookAppointment = async (
         paymentId: paymentData.id,
       },
 
-      success_url: `${envVars.FRONTEND_URL}/dashboard/payment/payment-success`,
+      success_url: `${envVars.FRONTEND_URL}/dashboard/payment/payment-success?appointment_id=${appointmentData.id}&payment_id=${paymentData.id}`,
       // cancel_url: `${envVars.FRONTEND_URL}/dashboard/payment/payment-failed`
-      cancel_url: `${envVars.FRONTEND_URL}/dashboard/appointments`,
+      cancel_url: `${envVars.FRONTEND_URL}/dashboard/appointments?error=payment_cancelled`,
     });
 
     return {
@@ -159,38 +172,112 @@ const getMyAppointments = async (user: IRequestUser) => {
   }
 };
 
-// 1. Completed Or Cancelled Appointments should not be allowed to update status
-// 2. Doctors can only update Appoinment status from schedule to inprogress or inprogress to complted or schedule to cancelled.
-// 3. Patients can only cancel the scheduled appointment if it scheduled not completed or cancelled or inprogress.
-// 4. Admin and Super admin can update to any status.
-
 const changeAppointmentStatus = async (
   appointmentId: string,
   appointmentStatus: AppointmentStatus,
   user: IRequestUser,
 ) => {
+  // Find appointment
   const appointmentData = await prisma.appointment.findUniqueOrThrow({
     where: {
       id: appointmentId,
     },
     include: {
       doctor: true,
+      patient: true,
     },
   });
 
-  if (user?.role === Role.DOCTOR) {
-    if (!(user?.email === appointmentData.doctor.email))
-      throw new AppError(status.BAD_REQUEST, "This is not your appointment");
+  // 1. Completed or cancelled appointments cannot be updated
+  if (
+    appointmentData.status === AppointmentStatus.COMPLETED ||
+    appointmentData.status === AppointmentStatus.CANCELED
+  ) {
+    throw new AppError(
+      status.BAD_REQUEST,
+      `This appointment is already ${appointmentData.status.toLowerCase()}`,
+    );
   }
 
-  return await prisma.appointment.update({
-    where: {
-      id: appointmentId,
-    },
-    data: {
-      status: appointmentStatus,
-    },
+  // 2. Doctor authorization and status validation
+  if (user.role === Role.DOCTOR) {
+    // Check appointment ownership
+    if (user.email !== appointmentData.doctor.email) {
+      throw new AppError(status.BAD_REQUEST, "This is not your appointment");
+    }
+
+    // Doctor can only perform specific status transitions
+    const isValidTransition =
+      (appointmentData.status === AppointmentStatus.SCHEDULED &&
+        (appointmentStatus === AppointmentStatus.INPROGRESS ||
+          appointmentStatus === AppointmentStatus.CANCELED)) ||
+      (appointmentData.status === AppointmentStatus.INPROGRESS &&
+        appointmentStatus === AppointmentStatus.COMPLETED);
+
+    if (!isValidTransition) {
+      throw new AppError(
+        status.BAD_REQUEST,
+        "Invalid appointment status transition for doctor",
+      );
+    }
+  }
+
+  // 3. Patient authorization and status validation
+  else if (user.role === Role.PATIENT) {
+    // Check appointment ownership
+    if (user.email !== appointmentData.patient.email) {
+      throw new AppError(status.BAD_REQUEST, "This is not your appointment");
+    }
+
+    // Patient can only cancel scheduled appointments
+    const isValidCancellation =
+      appointmentData.status === AppointmentStatus.SCHEDULED &&
+      appointmentStatus === AppointmentStatus.CANCELED;
+
+    if (!isValidCancellation) {
+      throw new AppError(
+        status.BAD_REQUEST,
+        "Patients can only cancel scheduled appointments",
+      );
+    }
+  }
+
+  // 4. Admin and Super Admin can update to any status
+  else if (user.role !== Role.ADMIN && user.role !== Role.SUPER_ADMIN) {
+    throw new AppError(
+      status.BAD_REQUEST,
+      "You are not authorized to update appointment status",
+    );
+  }
+
+  // Update appointment status
+  const result = await prisma.$transaction(async (tx) => {
+    // Prevent concurrent requests from updating a stale status
+    const updated = await tx.appointment.updateMany({
+      where: {
+        id: appointmentId,
+        status: appointmentData.status,
+      },
+      data: {
+        status: appointmentStatus,
+      },
+    });
+
+    if (updated.count === 0) {
+      throw new AppError(
+        status.BAD_REQUEST,
+        "Appointment status has already been changed. Please try again.",
+      );
+    }
+
+    return await tx.appointment.findUniqueOrThrow({
+      where: {
+        id: appointmentId,
+      },
+    });
   });
+
+  return result;
 };
 
 // refactoring on include of doctor and patient data in appointment details, we can use query builder to get the data in single query instead of multiple queries in case of doctor and patient both
@@ -371,7 +458,7 @@ const initiatePayment = async (appointmentId: string, user: IRequestUser) => {
           product_data: {
             name: `Appointment with Dr. ${appointmentData.doctor.name}`,
           },
-          unit_amount: appointmentData.doctor.appointmentFee * 120,
+          unit_amount: appointmentData.doctor.appointmentFee * 100,
         },
         quantity: 1,
       },
@@ -381,9 +468,9 @@ const initiatePayment = async (appointmentId: string, user: IRequestUser) => {
       paymentId: appointmentData.payment?.id as string,
     },
 
-    success_url: `${envVars.FRONTEND_URL}/dashboard/payment/payment-success`,
+    success_url: `${envVars.FRONTEND_URL}/dashboard/payment/payment-success?appointment_id=${appointmentData.id}&payment_id=${appointmentData.payment?.id}`,
     // cancel_url: `${envVars.FRONTEND_URL}/dashboard/payment/payment-failed`
-    cancel_url: `${envVars.FRONTEND_URL}/dashboard/appointments`,
+    cancel_url: `${envVars.FRONTEND_URL}/dashboard/appointments?error=payment_cancelled`,
   });
 
   return { paymentUrl: session.url };

@@ -5,9 +5,9 @@ import status from "http-status";
 import { scheduleService } from "./schedule.service";
 import { IQueryParams } from "../../interfaces/queryBulder.interface";
 
-const createSchedule = catchAsync((req: Request, res: Response) => {
+const createSchedule = catchAsync(async (req: Request, res: Response) => {
   const payload = req.body;
-  const schedule = scheduleService.createSchedule(payload);
+  const schedule = await scheduleService.createSchedule(payload);
   sendResponse(res, {
     httpStatusCode: status.CREATED,
     success: true,

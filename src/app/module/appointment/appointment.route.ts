@@ -41,4 +41,4 @@ router.post(
   appointmentController.initiatePayment,
 );
 
-export const AppointmentRoutes = router;
+export const appointmentRoutes = router;
