@@ -31,6 +31,6 @@ router.use("/doctor-schedules", doctorScheduleRoutes);
 
 router.use("/appointments", appointmentRoutes);
 
-router.use("/patient", patientRoutes);
+router.use("/patients", patientRoutes);
 
 export const indexRoute = router;

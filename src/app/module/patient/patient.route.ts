@@ -14,7 +14,7 @@ router.patch(
   checkAuth(Role.PATIENT),
   multerUpload.fields([
     { name: "profilePhoto", maxCount: 1 },
-    { name: "medicalReport", maxCount: 5 },
+    { name: "medicalReports", maxCount: 5 },
   ]),
   updateMyPatientProfileMiddleware,
   validateRequest(patientValidation.updatePatientProfileZodSchema),

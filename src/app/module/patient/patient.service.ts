@@ -1,3 +1,4 @@
+import { deleteFileFromCloudinary } from "../../config/cloudinary";
 import { IRequestUser } from "../../interfaces/request.interface";
 import { prisma } from "../../lib/prisma";
 import {
@@ -81,11 +82,14 @@ const updateProfile = async (
     ) {
       for (const report of payload.medicalReports) {
         if (report.reportId && report.shouldDelete) {
-          await tx.medicalReport.delete({
+          const deletedReport = await tx.medicalReport.delete({
             where: {
               id: report.reportId,
             },
           });
+          if (deletedReport.reportLink) {
+            await deleteFileFromCloudinary(deletedReport.reportLink);
+          }
         } else if (report.reportLink && report.reportName) {
           await tx.medicalReport.create({
             data: {
