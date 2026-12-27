@@ -8,6 +8,7 @@ import { superAdminRoutes } from "../module/superAdmin/superAdmin.route";
 import { scheduleRoutes } from "../module/schedule/schedule.route";
 import { doctorScheduleRoutes } from "../module/doctorSchedule/doctorSchedule.route";
 import { appointmentRoutes } from "../module/appointment/appointment.route";
+import { patientRoutes } from "../module/patient/patient.route";
 
 const router = Router();
 
@@ -28,6 +29,8 @@ router.use("/schedule", scheduleRoutes);
 
 router.use("/doctor-schedules", doctorScheduleRoutes);
 
-router.use("/appointments", appointmentRoutes)
+router.use("/appointments", appointmentRoutes);
+
+router.use("/patient", patientRoutes);
 
 export const indexRoute = router;

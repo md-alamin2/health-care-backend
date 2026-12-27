@@ -12,33 +12,33 @@ export interface IUpdatePatientInfoPayload {
 }
 
 export interface IUpdatePatientHealthDataPayload {
-  gender?: Gender;
-  dateOfBirth?: Date;
-  bloodGroup?: BloodGroup;
-  hasAllergies?: boolean;
-  hasDiabetes?: boolean;
-  height?: string;
-  weight?: string;
-  smokingStatus?: boolean;
-  dietaryPreferences?: string | null;
-  pregnancyStatus?: boolean;
-  mentalHealthHistory?: string | null;
-  immunizationStatus?: string | null;
-  hasPastSurgeries?: boolean;
-  recentAnxiety?: boolean;
-  recentDepression?: boolean;
-  maritalStatus?: MaritalStatus;
+  gender: Gender;
+  dateOfBirth: Date;
+  bloodGroup: BloodGroup;
+  hasAllergies: boolean;
+  hasDiabetes: boolean;
+  height: string;
+  weight: string;
+  smokingStatus: boolean;
+  dietaryPreferences: string | null;
+  pregnancyStatus: boolean;
+  mentalHealthHistory: string | null;
+  immunizationStatus: string | null;
+  hasPastSurgeries: boolean;
+  recentAnxiety: boolean;
+  recentDepression: boolean;
+  maritalStatus: MaritalStatus;
 }
 
 export interface IUpdatePatientMedicalReportPayload {
-  reportName: string;
+  reportName?: string;
   reportLink: string;
-  shouldDelete: boolean;
-  reportId: string;
+  shouldDelete?: boolean;
+  reportId?: string;
 }
 
 export interface IUpdatePatientProfilePayload {
-  patientInfo: IUpdatePatientInfoPayload;
-  patientHealthData: IUpdatePatientHealthDataPayload;
-  medicalReports: IUpdatePatientMedicalReportPayload[];
+  patientInfo?: IUpdatePatientInfoPayload;
+  patientHealthData?: IUpdatePatientHealthDataPayload;
+  medicalReports?: IUpdatePatientMedicalReportPayload[];
 }

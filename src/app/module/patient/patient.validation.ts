@@ -103,6 +103,6 @@ const updatePatientProfileZodSchema = z.object({
     ),
 });
 
-export const PatientValidation = {
+export const patientValidation = {
   updatePatientProfileZodSchema,
 };
