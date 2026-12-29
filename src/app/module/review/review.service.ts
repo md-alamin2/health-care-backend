@@ -1,12 +1,9 @@
 import status from "http-status";
-import {
-  AppointmentStatus,
-  PaymentStatus,
-} from "../../../generated/prisma/enums";
+import { PaymentStatus, Role } from "../../../generated/prisma/enums";
 import AppError from "../../errorHelpers/AppError";
 import { IRequestUser } from "../../interfaces/request.interface";
 import { prisma } from "../../lib/prisma";
-import { ICreateReviewPayload } from "./review.interface";
+import { ICreateReviewPayload, IUpdateReviewPayload } from "./review.interface";
 
 const giveReview = async (
   user: IRequestUser,
@@ -84,7 +81,162 @@ const giveReview = async (
   return result;
 };
 
+const getAllReviews = async () => {
+  const reviews = await prisma.review.findMany({
+    include: {
+      doctor: true,
+      patient: true,
+      appointment: true,
+    },
+  });
+
+  return reviews;
+};
+
+const myReviews = async (user: IRequestUser) => {
+  const isUserExist = await prisma.user.findFirstOrThrow({
+    where: {
+      email: user.email,
+    },
+  });
+  if (isUserExist.role === Role.DOCTOR) {
+    const doctorData = await prisma.doctor.findUniqueOrThrow({
+      where: {
+        email: user?.email,
+      },
+    });
+    return await prisma.review.findMany({
+      where: {
+        doctorId: doctorData.id,
+      },
+      include: {
+        patient: true,
+        appointment: true,
+      },
+    });
+  }
+
+  if (isUserExist.role === Role.PATIENT) {
+    const patientData = await prisma.patient.findUniqueOrThrow({
+      where: {
+        email: user?.email,
+      },
+    });
+    return await prisma.review.findMany({
+      where: {
+        patientId: patientData.id,
+      },
+      include: {
+        doctor: true,
+        appointment: true,
+      },
+    });
+  }
+};
+
+const updateReview = async (
+  user: IRequestUser,
+  reviewId: string,
+  payload: IUpdateReviewPayload,
+) => {
+  const patientData = await prisma.patient.findUniqueOrThrow({
+    where: {
+      email: user?.email,
+    },
+  });
+  const reviewData = await prisma.review.findUniqueOrThrow({
+    where: {
+      id: reviewId,
+    },
+  });
+
+  if (!(patientData.id === reviewData.patientId)) {
+    throw new AppError(status.BAD_REQUEST, "This is not your review!");
+  }
+
+  const result = await prisma.$transaction(async (tx) => {
+    const updatedReview = await tx.review.update({
+      where: {
+        id: reviewId,
+      },
+      data: {
+        ...payload,
+      },
+    });
+
+    const averageRating = await tx.review.aggregate({
+      where: {
+        doctorId: reviewData.doctorId,
+      },
+      _avg: {
+        rating: true,
+      },
+    });
+
+    await tx.doctor.update({
+      where: {
+        id: updatedReview.doctorId,
+      },
+      data: {
+        averageRating: averageRating._avg.rating as number,
+      },
+    });
+
+    return updatedReview;
+  });
+
+  return result;
+};
+
+const deleteReview = async (user: IRequestUser, reviewId: string) => {
+  const patientData = await prisma.patient.findUniqueOrThrow({
+    where: {
+      email: user?.email,
+    },
+  });
+  const reviewData = await prisma.review.findUniqueOrThrow({
+    where: {
+      id: reviewId,
+    },
+  });
+  if (!(patientData.id === reviewData.patientId)) {
+    throw new AppError(status.BAD_REQUEST, "This is not your review!");
+  }
+
+  const result = await prisma.$transaction(async (tx) => {
+    const deletedReview = await tx.review.delete({
+      where: {
+        id: reviewId,
+      },
+    });
+
+    const averageRating = await tx.review.aggregate({
+      where: {
+        doctorId: deletedReview.doctorId,
+      },
+      _avg: {
+        rating: true,
+      },
+    });
+
+    await tx.doctor.update({
+      where: {
+        id: deletedReview.doctorId,
+      },
+      data: {
+        averageRating: averageRating._avg.rating as number,
+      },
+    });
+    return deletedReview;
+  });
+
+  return result;
+};
 
 export const reviewService = {
-    giveReview
-}
+  giveReview,
+  getAllReviews,
+  myReviews,
+  updateReview,
+  deleteReview,
+};
