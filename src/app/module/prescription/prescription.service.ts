@@ -53,80 +53,89 @@ const givePrescription = async (
 
   const followUpDate = new Date(payload.followUpDate);
 
-  const result = await prisma.$transaction(async (tx) => {
-    const result = await tx.prescription.create({
-      data: {
-        ...payload,
-        followupDate: followUpDate,
-        doctorId: doctorData.id,
-        appointmentId: appointmentData.id,
-        patientId: appointmentData.patientId,
-      },
-    });
-
-    const pdfBuffer = await generatePrescriptionPDF({
-      doctorName: doctorData.name,
-      doctorEmail: doctorData.email,
-      patientName: appointmentData.patient.name,
-      patientEmail: appointmentData.patient.email,
-      followupDate: followUpDate,
-      instruction: payload.instruction,
-      prescriptionId: result.id,
-      appointmentDate: appointmentData.schedule.startDateTime,
-      createdAt: new Date(),
-    });
-
-    const fileName = `Prescription-${Date.now()}.pdf`;
-
-    const uploadedFile = await uploadFileToCloudinary(pdfBuffer, fileName);
-    const pdfUrl = uploadedFile.secure_url;
-
-    const updatedPrescription = await tx.prescription.update({
-      where: {
-        id: result.id,
-      },
-      data: {
-        pdfUrl,
-      },
-    });
-
-    try {
-      const patient = appointmentData.patient;
-      const doctor = appointmentData.doctor;
-
-      sendEmail({
-        to: patient.email,
-        subject: `You have received a new prescription from Dr. ${doctor.name}`,
-        templateData: {
-          doctorName: doctor.name,
-          patientName: patient.name,
-          specialization: doctor.specialties
-            .map((s: any) => s.title)
-            .join(", "),
-          appointmentDate: new Date(
-            appointmentData.schedule.startDateTime,
-          ).toLocaleString(),
-          issuedDate: new Date().toLocaleDateString(),
-          prescriptionId: result.id,
-          instructions: payload.instruction,
-          followUpDate: followUpDate.toLocaleDateString(),
-          pdfUrl: pdfUrl,
+  const result = await prisma.$transaction(
+    async (tx) => {
+      const result = await tx.prescription.create({
+        data: {
+          ...payload,
+          followupDate: followUpDate,
+          doctorId: doctorData.id,
+          appointmentId: appointmentData.id,
+          patientId: appointmentData.patientId,
         },
-        templateName: "prescription",
-        attachments: [
-          {
-            filename: fileName,
-            content: pdfBuffer,
-            contentType: "application/pdf",
-          },
-        ],
       });
-    } catch (error: any) {
-      console.log("Failed To send email notification for prescription", error);
-    }
 
-    return updatedPrescription;
-  });
+      const pdfBuffer = await generatePrescriptionPDF({
+        doctorName: doctorData.name,
+        doctorEmail: doctorData.email,
+        patientName: appointmentData.patient.name,
+        patientEmail: appointmentData.patient.email,
+        followupDate: followUpDate,
+        instruction: payload.instruction,
+        prescriptionId: result.id,
+        appointmentDate: appointmentData.schedule.startDateTime,
+        createdAt: new Date(),
+      });
+
+      const fileName = `Prescription-${Date.now()}.pdf`;
+
+      const uploadedFile = await uploadFileToCloudinary(pdfBuffer, fileName);
+      const pdfUrl = uploadedFile.secure_url;
+
+      const updatedPrescription = await tx.prescription.update({
+        where: {
+          id: result.id,
+        },
+        data: {
+          pdfUrl,
+        },
+      });
+
+      try {
+        const patient = appointmentData.patient;
+        const doctor = appointmentData.doctor;
+
+        sendEmail({
+          to: patient.email,
+          subject: `You have received a new prescription from Dr. ${doctor.name}`,
+          templateData: {
+            doctorName: doctor.name,
+            patientName: patient.name,
+            specialization: doctor.specialties
+              .map((s: any) => s.title)
+              .join(", "),
+            appointmentDate: new Date(
+              appointmentData.schedule.startDateTime,
+            ).toLocaleString(),
+            issuedDate: new Date().toLocaleDateString(),
+            prescriptionId: result.id,
+            instructions: payload.instruction,
+            followUpDate: followUpDate.toLocaleDateString(),
+            pdfUrl: pdfUrl,
+          },
+          templateName: "prescription",
+          attachments: [
+            {
+              filename: fileName,
+              content: pdfBuffer,
+              contentType: "application/pdf",
+            },
+          ],
+        });
+      } catch (error: any) {
+        console.log(
+          "Failed To send email notification for prescription",
+          error,
+        );
+      }
+
+      return updatedPrescription;
+    },
+    {
+      maxWait: 15000,
+      timeout: 20000,
+    },
+  );
 
   return result;
 };
