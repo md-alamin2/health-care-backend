@@ -47,9 +47,39 @@ const softDeleteAdmin = catchAsync(async (req: Request, res: Response) => {
   });
 });
 
+const changeUserStatus = catchAsync(
+    async (req: Request, res: Response) => {
+        const user = req.user;
+        const payload = req.body;
+        const result = await adminService.changeUserStatus(user, payload);
+        sendResponse(res, {
+            httpStatusCode: status.OK,
+            success: true,
+            message: "User status changed successfully",
+            data: result,
+        })
+    }
+);
+
+const changeUserRole = catchAsync(
+    async (req: Request, res: Response) => {
+        const user = req.user;
+        const payload = req.body;
+        const result = await adminService.changeUserRole(user, payload);
+        sendResponse(res, {
+            httpStatusCode: status.OK,
+            success: true,
+            message: "User role changed successfully",
+            data: result,
+        })
+    }
+);
+
 export const adminController = {
   getAllAdmin,
   getAdminById,
   updateAdmin,
   softDeleteAdmin,
+  changeUserStatus,
+  changeUserRole
 };

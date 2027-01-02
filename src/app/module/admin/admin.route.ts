@@ -24,4 +24,7 @@ router.delete(
   adminController.softDeleteAdmin,
 );
 
+router.patch("/change-user-status", adminController.changeUserStatus);
+router.patch("/change-user-role", adminController.changeUserRole);
+
 export const adminRoutes = router;
