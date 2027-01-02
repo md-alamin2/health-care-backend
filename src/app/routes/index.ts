@@ -10,6 +10,8 @@ import { doctorScheduleRoutes } from "../module/doctorSchedule/doctorSchedule.ro
 import { appointmentRoutes } from "../module/appointment/appointment.route";
 import { patientRoutes } from "../module/patient/patient.route";
 import { reviewRoutes } from "../module/review/review.route";
+import { PrescriptionRoutes } from "../module/prescription/prescription.route";
+import { StatsRoutes } from "../module/stats/stats.route";
 
 const router = Router();
 
@@ -34,6 +36,10 @@ router.use("/appointments", appointmentRoutes);
 
 router.use("/patients", patientRoutes);
 
-router.use("/reviews", reviewRoutes)
+router.use("/reviews", reviewRoutes);
+
+router.use("/prescriptions", PrescriptionRoutes);
+
+router.use("/stats", StatsRoutes);
 
 export const indexRoute = router;
